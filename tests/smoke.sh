@@ -61,6 +61,18 @@ for lang in en ru; do
   done
 done
 
+expect 'music on hold class' '^Class: default' "$(cli 'moh show classes')"
+music=$(cli 'moh show files')
+expect 'music on hold files' 'File: /usr/share/asterisk/moh/[^/]+$' "$music"
+for ext in alaw g722; do
+  docker exec "$name" sh -c "test -n \"\$(find /usr/share/asterisk/moh -name '*.$ext' -size +0)\"" \
+    || fail "music in $ext"
+  echo "ok: music in $ext"
+done
+docker exec "$name" sh -c 'cat /usr/share/asterisk/moh/LICENSE-* /usr/share/asterisk/moh/CREDITS-*' >/dev/null \
+  || fail 'music licence and credits'
+echo 'ok: music licence and credits'
+
 expect 'non-root process' '^Uid:[[:space:]]+5060[[:space:]]+5060' \
   "$(docker exec "$name" grep Uid: /proc/1/status)"
 if docker exec "$name" touch /etc/asterisk/probe 2>/dev/null; then

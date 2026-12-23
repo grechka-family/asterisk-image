@@ -16,6 +16,10 @@ ARG SOUNDS_EN_ALAW_SHA256=ff09b4c0512506bafc07a072a07bf08a316529469b63f0ebfd88f6
 ARG SOUNDS_EN_G722_SHA256=59891033e764d9dffc5ccdd78e845a1c8ea6bed0b434128bb0199c63ef591770
 ARG SOUNDS_RU_ALAW_SHA256=9077f6a35da0bd9d761cd55f4dda551bcd7b84692ed682876006a128db582919
 ARG SOUNDS_RU_G722_SHA256=fde2a071b811a081219138693d6813d122d91c2c3423936274b110b97645b61b
+# Must be MOH_VERSION from sounds/Makefile of the Asterisk release.
+ARG MOH_VERSION=2.03
+ARG MOH_ALAW_SHA256=8b6d63486fd58fd535eaed394f9bd32ecdf6e650975aaa258941f423c8150b81
+ARG MOH_G722_SHA256=05d206cebfb3433e1bd7fddcf8886cc043e1b21b42ba80a762302e5cf90377ad
 
 RUN echo 'Acquire::http::Pipeline-Depth "0";' > /etc/apt/apt.conf.d/90no-pipeline \
   && apt-get update \
@@ -29,24 +33,27 @@ RUN set -eu; \
     curl -fsSL --retry 3 -o "$2" "$1"; \
     echo "$3  $2" | sha256sum -c -; \
   }; \
-  mkdir -p /src/asterisk /src/cache /src/sounds/en /src/sounds/ru; \
+  mkdir -p /src/asterisk /src/cache /src/sounds/en /src/sounds/ru /src/moh; \
   cd /src/cache; \
   fetch "https://downloads.asterisk.org/pub/telephony/asterisk/releases/asterisk-${ASTERISK_VERSION}.tar.gz" \
     /tmp/asterisk.tar.gz "${ASTERISK_SHA256}"; \
   tar -xzf /tmp/asterisk.tar.gz -C /src/asterisk --strip-components=1; \
   grep -qx "PJPROJECT_VERSION=${PJPROJECT_VERSION}" /src/asterisk/third-party/versions.mak; \
   grep -qx "CORE_SOUNDS_VERSION:=${SOUNDS_VERSION}" /src/asterisk/sounds/Makefile; \
+  grep -qx "MOH_VERSION:=${MOH_VERSION}" /src/asterisk/sounds/Makefile; \
   fetch "https://raw.githubusercontent.com/asterisk/third-party/master/pjproject/${PJPROJECT_VERSION}/pjproject-${PJPROJECT_VERSION}.tar.bz2" \
     "pjproject-${PJPROJECT_VERSION}.tar.bz2" "${PJPROJECT_SHA256}"; \
   sounds() { \
-    fetch "https://downloads.asterisk.org/pub/telephony/sounds/releases/asterisk-core-sounds-$1-$2-${SOUNDS_VERSION}.tar.gz" \
-      /tmp/sounds.tar.gz "$3"; \
-    tar -xzf /tmp/sounds.tar.gz -C "/src/sounds/$1" --no-same-owner; \
+    fetch "https://downloads.asterisk.org/pub/telephony/sounds/releases/$1.tar.gz" \
+      /tmp/sounds.tar.gz "$2"; \
+    tar -xzf /tmp/sounds.tar.gz -C "$3" --no-same-owner; \
   }; \
-  sounds en alaw "${SOUNDS_EN_ALAW_SHA256}"; \
-  sounds en g722 "${SOUNDS_EN_G722_SHA256}"; \
-  sounds ru alaw "${SOUNDS_RU_ALAW_SHA256}"; \
-  sounds ru g722 "${SOUNDS_RU_G722_SHA256}"; \
+  sounds "asterisk-core-sounds-en-alaw-${SOUNDS_VERSION}" "${SOUNDS_EN_ALAW_SHA256}" /src/sounds/en; \
+  sounds "asterisk-core-sounds-en-g722-${SOUNDS_VERSION}" "${SOUNDS_EN_G722_SHA256}" /src/sounds/en; \
+  sounds "asterisk-core-sounds-ru-alaw-${SOUNDS_VERSION}" "${SOUNDS_RU_ALAW_SHA256}" /src/sounds/ru; \
+  sounds "asterisk-core-sounds-ru-g722-${SOUNDS_VERSION}" "${SOUNDS_RU_G722_SHA256}" /src/sounds/ru; \
+  sounds "asterisk-moh-opsound-alaw-${MOH_VERSION}" "${MOH_ALAW_SHA256}" /src/moh; \
+  sounds "asterisk-moh-opsound-g722-${MOH_VERSION}" "${MOH_G722_SHA256}" /src/moh; \
   rm /tmp/*.tar.gz
 
 
@@ -114,6 +121,7 @@ COPY --from=build /out/usr/lib/ /usr/lib/
 COPY --from=build /out/usr/share/asterisk/documentation /usr/share/asterisk/documentation
 COPY --from=build /src/asterisk/COPYING /src/asterisk/LICENSE /usr/share/doc/asterisk/
 COPY --from=sources /src/sounds /usr/share/asterisk/sounds
+COPY --from=sources /src/moh /usr/share/asterisk/moh
 
 RUN ldconfig && ! ldd /usr/sbin/asterisk /usr/lib/asterisk/modules/*.so | grep 'not found'
 
