@@ -1,0 +1,24 @@
+---
+kind: pipeline
+type: kubernetes
+name: default
+
+steps:
+- name: build & push docker image
+  image: plugins/docker
+  when:
+    event:
+    - tag
+  settings:
+    username: dgrechka
+    password:
+      from_secret: dgrechka_ghcr_pat
+    repo: ghcr.io/grechka-family/asterisk
+    registry: ghcr.io
+    auto_tag: true
+    force_tag: true
+---
+kind: signature
+hmac: f59d31e214316f30291af21b549c973cdd38a4cd29f1b6bc59ed0eb53515c913
+
+...
